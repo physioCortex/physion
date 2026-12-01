@@ -128,7 +128,7 @@ def run(self):
         self.metadata['datafolder'] = self.date_time_folder
         self.filename = os.path.join(self.date_time_folder,
                                      'metadata.npy')
-        self.current_index = 0
+        self.current_index = -1 # so that the first episode (index 0) also gets printed
 
         self.max_time = 30*60 
         # ... 30min by default, so should be stopped manually
