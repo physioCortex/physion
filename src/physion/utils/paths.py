@@ -1,4 +1,20 @@
-import os
+import os, threading
+
+def isdir_with_timeout(path, timeout=2.):
+    """
+    os.path.isdir that gives up after `timeout` seconds for network paths
+    (e.g. r'\\\\server\\share\\...'): when the server is unreachable,
+    os.path.isdir blocks ~1min, and this module is imported by every process
+    that imports physion (GUI, camera processes, ...)
+    """
+    if not path.startswith('\\\\'):
+        return os.path.isdir(path)
+    result = []
+    thread = threading.Thread(target=lambda: result.append(os.path.isdir(path)),
+                              daemon=True)
+    thread.start()
+    thread.join(timeout)
+    return bool(result) and result[0]
 
 python_path = 'python'
 
@@ -59,7 +75,7 @@ for key, val in zip(['~/DATA',
                      os.path.join(os.path.expanduser('~'), 'UNPROCESSED', 'Yann'),
                      os.path.join(os.path.expanduser('~'), 'CURATED'), 
                      r'\\iss\bacci\raw-imaging\Adrianna\experiments\NDNF']):
-    if os.path.isdir(val):
+    if isdir_with_timeout(val):
         FOLDERS[key] = val
 
 for key, val in zip(['D:/', 'E:/', 'F:/', 'G:/', 'H:/'],
