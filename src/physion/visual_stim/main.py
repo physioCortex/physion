@@ -27,6 +27,25 @@ defaults = {\
     'units':'cm',
 }
 
+def load_experiment(filename):
+    """
+    load the pickled "visual-stim.npy" dictionary
+
+    files written with numpy>=2 reference "numpy._core", which does not
+    exist in numpy<2 (it is "numpy.core") -> alias it before unpickling
+    """
+    try:
+        return np.load(filename, allow_pickle=True).item()
+    except ModuleNotFoundError as e:
+        if 'numpy._core' not in str(e):
+            raise
+        import sys, importlib
+        sys.modules.setdefault('numpy._core', importlib.import_module('numpy.core'))
+        for sub in ['multiarray', 'numeric', '_multiarray_umath']:
+            sys.modules.setdefault('numpy._core.%s' % sub,
+                                   importlib.import_module('numpy.core.%s' % sub))
+        return np.load(filename, allow_pickle=True).item()
+
 class visual_stim:
     """
     """
@@ -63,8 +82,7 @@ class visual_stim:
 
         if from_file is not None:
 
-            self.experiment = np.load(from_file,
-                                    allow_pickle=True).item()
+            self.experiment = load_experiment(from_file)
             self.tstop = self.experiment['time_stop'][-1]+\
                                 protocol['presentation-poststim-period']
 
