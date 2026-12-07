@@ -4,7 +4,8 @@ import numpy as np
 from physion.visual_stim.main import visual_stim, init_bg_image
 from physion.visual_stim.preprocess_NI import load,\
         img_after_hist_normalization, hist_match_to_average,\
-        adapt_to_screen_resolution, list_NI_files
+        adapt_to_screen_resolution, fit_resolution, pad_to_shape,\
+        list_NI_files
 
 #######################################
 ##  ----    NATURAL IMAGES    --- #####
@@ -19,10 +20,12 @@ params = {"Image-ID":1,
 
 
 NORMALIZATIONS = ['equalization', 'histogram-matching', 'none']
+ASPECTS = ['stretch', 'fit']
 
 def get_NaturalImages_as_array(screen, image_IDs=None,
                                normalization='equalization',
-                               upscaling='linear'):
+                               upscaling='linear',
+                               aspect='stretch'):
     """
     returns a dictionary {Image-ID: normalized image}
 
@@ -37,10 +40,19 @@ def get_NaturalImages_as_array(screen, image_IDs=None,
 
     upscaling (set by the "NI-upscaling" key of the protocol):
         'linear' (default) or 'cubic' (smoother edges, see adapt_to_screen_resolution)
+
+    aspect (set by the "NI-aspect" key of the protocol):
+        'stretch' (default) -> the image is stretched to the full screen
+        'fit'               -> the aspect ratio of the image is kept: it fills the screen
+                               in one dimension and is centered with background bars
+                               in the other (the bars are not included in the normalization)
     """
     if normalization not in NORMALIZATIONS:
         raise ValueError('NI-normalization "%s" not recognized, should be one of: %s' %\
                          (normalization, ', '.join(NORMALIZATIONS)))
+    if aspect not in ASPECTS:
+        raise ValueError('NI-aspect "%s" not recognized, should be one of: %s' %\
+                         (aspect, ', '.join(ASPECTS)))
 
     NI_FOLDER = os.path.join(str(pathlib.Path(__file__).resolve().parents[1]), 'NI_bank')
 
@@ -59,7 +71,12 @@ def get_NaturalImages_as_array(screen, image_IDs=None,
             raise IndexError('Image-ID %i out of range: NI_bank has %i images (Image-ID 0 to %i)' %\
                              (ID, len(files), len(files)-1))
         img = load(os.path.join(NI_FOLDER, files[ID])).T
-        new_img = np.rot90(adapt_to_screen_resolution(img, screen,
+        if aspect=='fit':
+            # resized only to the part of the screen it covers
+            target = {'resolution':fit_resolution(img.shape, screen['resolution'])}
+        else:
+            target = screen
+        new_img = np.rot90(adapt_to_screen_resolution(img, target,
                                                       interpolation=upscaling), k=3)
         if normalization=='equalization':
             NIarray[int(ID)] = img_after_hist_normalization(new_img)
@@ -69,6 +86,12 @@ def get_NaturalImages_as_array(screen, image_IDs=None,
     if normalization=='histogram-matching':
         # needs all images -> done once they are all loaded
         NIarray = hist_match_to_average(NIarray, verbose=True)
+
+    if aspect=='fit':
+        # background bars added after the normalization
+        #    (arrays are in the rotated orientation -> (resolution[1], resolution[0]))
+        shape = (screen['resolution'][1], screen['resolution'][0])
+        NIarray = {ID:pad_to_shape(img, shape) for ID, img in NIarray.items()}
 
     return NIarray
 
@@ -86,7 +109,8 @@ class stim(visual_stim):
                                         image_IDs=self.experiment['Image-ID'],
                                         normalization=protocol.get('NI-normalization',
                                                                    'equalization'),
-                                        upscaling=protocol.get('NI-upscaling', 'linear'))
+                                        upscaling=protocol.get('NI-upscaling', 'linear'),
+                                        aspect=protocol.get('NI-aspect', 'stretch'))
 
     def get_image(self, index,
                   time_from_episode_start=0,

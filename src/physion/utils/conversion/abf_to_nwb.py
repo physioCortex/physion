@@ -12,7 +12,7 @@ Usage:
 DataTable.xlsx:
 
   - sheet "Recordings", one row per session, columns:
-        session       (required) YYYY_MM_DD_HH-MM-SS
+        session       (required) YYYY_MM_DD-HH-MM-SS
         subject       (required) key into the "Subjects" sheet
         dataset       (optional) raw dataset folder, defaults to --dataset
         protocol      (required) spontaneous / visual
@@ -26,18 +26,20 @@ DataTable.xlsx:
         Chirurgie 1, D. chirurgie 1, Chirurgie 2, D. chirurgie 2,
         Virus, Dilution virus, Génotype, Espèce, Souche
 
-Folder layout (built from the table, YYYY_MM_DD = session[:10]):
+Folder layout (built from the table, physion's <date>/<time>/ layout:
+YYYY_MM_DD = session[:10], HH-MM-SS = session[11:]):
 
-  raw session       <raw_root>/<dataset>/<YYYY_MM_DD>/<session>/
+  raw session       <raw_root>/<dataset>/<YYYY_MM_DD>/<HH-MM-SS>/
                         TSeries-*/ (with the Bruker .xml, exactly one)
                         <session>_rotary.abf
                         <session>_metadata.txt
-  processed session <processed_root>/preprocessing/<YYYY_MM_DD>/<session>/
+  processed session <processed_root>/preprocessing/<YYYY_MM_DD>/<HH-MM-SS>/
                         suite2p/
                         FaceIt/
-  output            <processed_root>/NWBs/
+  output            <processed_root>/NWBs/YYYY_MM_DD-HH-MM-SS.nwb
+                        (time of day from the Bruker xml StartTime)
 """
-import os, sys, pathlib, glob, argparse
+import os, sys, re, pathlib, glob, argparse
 import numpy as np
 import pandas as pd
 import pynwb
@@ -91,11 +93,14 @@ def build_session_paths(session, dataset, raw_root, processed_root):
     returns a dict with the raw / processed folders and files of a session,
     raises FileNotFoundError if any required input is missing
     """
-    day = session[:10]
+    if not re.fullmatch(r'\d{4}_\d{2}_\d{2}-\d{2}-\d{2}-\d{2}', session):
+        raise ValueError('session "%s" is not in the YYYY_MM_DD-HH-MM-SS format'
+                         % session)
+    day, time = session[:10], session[11:]
 
-    raw_session = os.path.join(raw_root, dataset, day, session)
+    raw_session = os.path.join(raw_root, dataset, day, time)
     processed_session = os.path.join(processed_root, 'preprocessing',
-                                     day, session)
+                                     day, time)
 
     for folder, label in [(raw_session, 'raw session'),
                           (processed_session, 'processed session')]:

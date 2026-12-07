@@ -151,6 +151,28 @@ def adapt_to_screen_resolution(img, new_screen,
                                             kx=1, ky=1)
         return spline_approx(new_X, new_Y)
 
+
+def fit_resolution(img_shape, resolution):
+    """
+    largest resolution with the aspect ratio of the image that fits in "resolution"
+        -> fills the screen in one dimension, the other one is smaller
+    (img_shape and resolution in the same axis order)
+    """
+    scale = min(resolution[0]/img_shape[0], resolution[1]/img_shape[1])
+    return [min(resolution[0], int(round(img_shape[0]*scale))),
+            min(resolution[1], int(round(img_shape[1]*scale)))]
+
+def pad_to_shape(img, shape, value=0.5):
+    """
+    center "img" in an array of shape "shape" filled with "value"
+        (0.5 is displayed as the background color, whatever the contrast)
+    """
+    padded = value*np.ones(shape)
+    x0 = (shape[0]-img.shape[0])//2
+    y0 = (shape[1]-img.shape[1])//2
+    padded[x0:x0+img.shape[0], y0:y0+img.shape[1]] = img
+    return padded
+
     
 if __name__=='__main__':
 
